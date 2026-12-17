@@ -6,9 +6,9 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { repeatCustomers, type ProductAgg } from "@/lib/returns/aggregate";
+import { autoshipShare, repeatCustomers, type ProductAgg } from "@/lib/returns/aggregate";
 import { exportRepeatCustomersXlsx, exportRepeatProductsXlsx } from "@/lib/returns/excel";
-import { fmt, fmtDate, fmtUsd, type ReturnRow } from "@/lib/returns/model";
+import { fmt, fmtDate, fmtPct, fmtUsd, type ReturnRow } from "@/lib/returns/model";
 
 const PAGE = 10;
 
@@ -29,6 +29,13 @@ export default function RepeatsCard({
   const [page, setPage] = useState(0);
   const [exporting, setExporting] = useState(false);
   const customers = useMemo(() => repeatCustomers(rows), [rows]);
+  const autoship = useMemo(() => {
+    const repeatIds = new Set(customers.map((c) => c.id));
+    return {
+      repeat: autoshipShare(rows.filter((r) => r.order?.customerId && repeatIds.has(r.order.customerId))),
+      all: autoshipShare(rows),
+    };
+  }, [rows, customers]);
   const repeatProducts = useMemo(
     () => products.filter((p) => p.packages > 1).sort((a, b) => b.packages - a.packages || b.cogs - a.cogs),
     [products]
@@ -40,7 +47,7 @@ export default function RepeatsCard({
   const exportExcel = async () => {
     setExporting(true);
     try {
-      if (view === "customers") await exportRepeatCustomersXlsx(customers, start, end);
+      if (view === "customers") await exportRepeatCustomersXlsx(customers, start, end, autoship);
       else await exportRepeatProductsXlsx(repeatProducts, start, end);
     } catch (e) {
       toast.error(`Couldn't create the Excel file: ${e instanceof Error ? e.message : "unknown error"}`);
@@ -81,6 +88,35 @@ export default function RepeatsCard({
         </div>
       </CardHeader>
       <CardContent className="space-y-2">
+        {view === "customers" && (
+          <div className="grid grid-cols-3 gap-3 rounded-md border bg-[#EFF7F5] p-3">
+            <div>
+              <div className="text-xs text-muted-foreground">Repeat-return orders on autoship</div>
+              <div className="text-xl font-semibold tabular-nums text-[#0D3F35]">{fmtPct(autoship.repeat.pct)}</div>
+              <div className="text-xs text-muted-foreground">
+                {fmt(autoship.repeat.autoship)} of {fmt(autoship.repeat.known)} orders
+              </div>
+            </div>
+            <div>
+              <div className="text-xs text-muted-foreground">All returned orders on autoship</div>
+              <div className="text-xl font-semibold tabular-nums text-[#0D3F35]">{fmtPct(autoship.all.pct)}</div>
+              <div className="text-xs text-muted-foreground">
+                {fmt(autoship.all.autoship)} of {fmt(autoship.all.known)} orders
+              </div>
+            </div>
+            <div>
+              <div className="text-xs text-muted-foreground">Difference</div>
+              <div className="text-xl font-semibold tabular-nums text-[#0D3F35]">
+                {autoship.repeat.pct === null || autoship.all.pct === null
+                  ? "—"
+                  : `${autoship.repeat.pct - autoship.all.pct >= 0 ? "+" : ""}${(autoship.repeat.pct - autoship.all.pct).toFixed(1)} pts`}
+              </div>
+              <div className="text-xs text-muted-foreground">
+                {fmt(autoship.all.orders - autoship.all.known)} orders with unknown status excluded
+              </div>
+            </div>
+          </div>
+        )}
         {view === "customers" ? (
           <Table>
             <TableHeader>
@@ -90,6 +126,7 @@ export default function RepeatsCard({
                 <TableHead>State</TableHead>
                 <TableHead className="text-right">Returned pkgs</TableHead>
                 <TableHead className="text-right">Orders</TableHead>
+                <TableHead className="text-right">Autoship</TableHead>
                 <TableHead className="text-right">Est. COGS</TableHead>
                 <TableHead>Last scan</TableHead>
               </TableRow>
@@ -108,13 +145,19 @@ export default function RepeatsCard({
                   <TableCell>{c.state ?? "—"}</TableCell>
                   <TableCell className="text-right tabular-nums">{fmt(c.returns)}</TableCell>
                   <TableCell className="text-right tabular-nums">{fmt(c.orders)}</TableCell>
+                  <TableCell
+                    className="whitespace-nowrap text-right tabular-nums"
+                    title={`${c.autoshipOrders} of ${c.knownOrders} orders with known status are autoship`}
+                  >
+                    {c.autoshipPct === null ? "—" : `${fmtPct(c.autoshipPct, 0)} (${c.autoshipOrders}/${c.knownOrders})`}
+                  </TableCell>
                   <TableCell className="text-right tabular-nums">{fmtUsd(c.cogs)}</TableCell>
                   <TableCell>{fmtDate(c.last)}</TableCell>
                 </TableRow>
               ))}
               {customers.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={7} className="py-8 text-center text-sm text-muted-foreground">
+                  <TableCell colSpan={8} className="py-8 text-center text-sm text-muted-foreground">
                     No customer returned more than one package in this range.
                   </TableCell>
                 </TableRow>

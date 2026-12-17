@@ -89,7 +89,7 @@ export default function ReturnsTrendTab() {
       [
         "Scan date", "Source tab", "Tracking # (scanned)", "Tracking # (normalized)", "Match status",
         "Order #", "Invoice", "Order date", "Ship date (PT)", "Days ship to scan", "Fulfillment center",
-        "Carrier", "Vetsource customer ID", "Retail partner client ID", "ePost customer ID", "Customer (ship-to)", "State", "ZIP", "Order total", "Item type",
+        "Carrier", "Vetsource customer ID", "Retail partner client ID", "ePost customer ID", "Customer (ship-to)", "State", "ZIP", "Order total", "Autoship", "Item type",
         "Products", "SKUs", "Units", "Est. COGS",
       ],
       filtered.map((r) => [
@@ -112,6 +112,7 @@ export default function ReturnsTrendTab() {
         r.order?.state ?? "",
         r.order?.zip ?? "",
         r.order?.total ?? "",
+        r.order ? (r.order.autoship === null ? "Unknown" : r.order.autoship ? "Yes" : "No") : "",
         r.itemType ?? "",
         r.items.map((i) => i.name).join("; "),
         r.items.map((i) => i.num).join("; "),

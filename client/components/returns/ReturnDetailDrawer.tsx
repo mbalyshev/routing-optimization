@@ -58,6 +58,7 @@ export default function ReturnDetailDrawer({ row, onClose }: { row: ReturnRow | 
                       <Field label="Order total" value={o.total === null ? "—" : fmtUsd(o.total, 2)} />
                       <Field label="Fulfillment center" value={o.site} />
                       <Field label="Carrier" value={o.carrier} />
+                      <Field label="Autoship order" value={o.autoship === null ? "Unknown" : o.autoship ? "Yes" : "No"} />
                       <Field label="Customer (ship-to)" value={o.customerName} />
                       <Field label="Vetsource customer ID" value={o.vetsourceCustomerId} mono />
                       <Field label="Retail partner client ID" value={o.partnerClientId} mono />

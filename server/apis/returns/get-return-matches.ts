@@ -13,6 +13,7 @@ import { api, z, snowflake } from "@superblocksteam/sdk-api";
  *   vetsource_fivetran.epostrx_dbo.inventory        PROD_COST (cents) -> estimated COGS
  *   vetsource_fivetran.replicated_cloud_vs.ecorder  numeric ePost invoice = ECO_ID -> ECO_ECV_ID (Vetsource customer ID, home delivery)
  *   vetsource_fivetran.replicated_cloud_fulfillmentdb.fulfillment   'P'+ID invoice -> CLIENT_EXTERNAL_ID (retail partner client ID)
+ *   Autoship: home delivery = ecorder.AUTOREFILL_ID is not null; retail = any fulfillmentitem.EXTERNAL_AUTOSHIP = true
  *
  * Tracking numbers are always bound as one JSON parameter per chunk (never interpolated).
  */
@@ -42,6 +43,7 @@ const OrderRow = z.object({
   cn: strN,
   vid: strN,
   pcid: strN,
+  au: strN,
 });
 
 const LineRow = z.object({ o: num, p: num, q: num, a: numN });
@@ -95,6 +97,10 @@ select k.track                                                                  
      , initcap(trim(coalesce(b.ord_ship_first_name, '') || ' ' || coalesce(b.ord_ship_last_name, ''))) as "cn"
      , e.eco_ecv_id::varchar                                                          as "vid"
      , f.client_external_id::varchar                                                   as "pcid"
+     , case
+           when e.eco_id is not null then iff(e.autorefill_id is not null, 'Y', 'N')
+           when f.id is not null then iff(fa.autoship, 'Y', 'N')
+       end                                                                             as "au"
 from keys k
 join vetsource_fivetran.epostrx_dbo.order_billship b
     on b.ord_ship_track_num = k.track
@@ -112,6 +118,13 @@ left join vetsource_fivetran.replicated_cloud_vs.ecorder e
 left join vetsource_fivetran.replicated_cloud_fulfillmentdb.fulfillment f
     on oh.order_invoice_number like 'P%'
    and f.id = try_to_number(substr(oh.order_invoice_number, 2))
+left join (
+    select fi.id, boolor_agg(coalesce(fi.external_autoship, false)) as autoship
+    from vetsource_fivetran.replicated_cloud_fulfillmentdb.fulfillmentitem fi
+    where not coalesce(fi._fivetran_deleted, false)
+    group by 1
+) fa
+    on fa.id = f.id
 where b.ord_ship_date >= ?::date
   and b.ord_ship_date < dateadd(day, 2, ?::date)
   and not coalesce(b._fivetran_deleted, false)
@@ -176,7 +189,7 @@ export default api({
     maxShipDate: z.string().regex(DATE_RE),
   }),
   output: z.object({
-    /* [tracking, orderNum, invoice, orderDate, shipDate, site, carrier, state, zip5, orderTotal, customerId, customerName, vetsourceCustomerId, partnerClientId] */
+    /* [tracking, orderNum, invoice, orderDate, shipDate, site, carrier, state, zip5, orderTotal, customerId, customerName, vetsourceCustomerId, partnerClientId, autoship (true/false/null = unknown)] */
     orders: z.array(
       z.tuple([
         z.string(),
@@ -193,6 +206,7 @@ export default api({
         z.string().nullable(),
         z.string().nullable(),
         z.string().nullable(),
+        z.boolean().nullable(),
       ])
     ),
     /* [orderNum, productId, qty, lineAmount] */
@@ -252,7 +266,7 @@ export default api({
     return {
       orders: orders.map(
         (o) =>
-          [o.t, o.o, o.inv, o.od, o.sd, o.site, o.car, o.st, o.zip || null, o.tot, o.cid, o.cn || null, o.vid, o.pcid] as [
+          [o.t, o.o, o.inv, o.od, o.sd, o.site, o.car, o.st, o.zip || null, o.tot, o.cid, o.cn || null, o.vid, o.pcid, o.au === null ? null : o.au === "Y"] as [
             string,
             number,
             string | null,
@@ -267,6 +281,7 @@ export default api({
             string | null,
             string | null,
             string | null,
+            boolean | null,
           ]
       ),
       lines,

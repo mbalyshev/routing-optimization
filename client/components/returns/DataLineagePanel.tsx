@@ -39,12 +39,12 @@ const SOURCES: { name: string; role: string; cols: string }[] = [
   {
     name: "vetsource_fivetran.replicated_cloud_vs.ecorder",
     role: "Vetsource customer ID (home delivery)",
-    cols: "Numeric ORDER_INVOICE_NUMBER = ECO_ID → ECO_ECV_ID (Vetsource customer ID)",
+    cols: "Numeric ORDER_INVOICE_NUMBER = ECO_ID → ECO_ECV_ID (Vetsource customer ID), AUTOREFILL_ID not null = autoship order",
   },
   {
     name: "vetsource_fivetran.replicated_cloud_fulfillmentdb.fulfillment",
     role: "Partner client ID (retail eConnect)",
-    cols: "ORDER_INVOICE_NUMBER 'P' + ID = fulfillment.ID → CLIENT_EXTERNAL_ID (partner's client ID; no Vetsource customer)",
+    cols: "ORDER_INVOICE_NUMBER 'P' + ID = fulfillment.ID → CLIENT_EXTERNAL_ID (partner's client ID; no Vetsource customer); fulfillmentitem.EXTERNAL_AUTOSHIP = autoship",
   },
   {
     name: "vetsource_fivetran.epostrx_dbo.inventory",

@@ -158,6 +158,9 @@ export type RepeatCustomer = {
   name: string;
   returns: number;
   orders: number;
+  autoshipOrders: number;
+  knownOrders: number; // orders with a known autoship status
+  autoshipPct: number | null;
   cogs: number;
   first: string;
   last: string;
@@ -168,8 +171,10 @@ export type RepeatCustomer = {
 };
 
 export function repeatCustomers(rows: ReturnRow[]): RepeatCustomer[] {
-  type Acc = Omit<RepeatCustomer, "sites" | "products"> & {
+  type Acc = Omit<RepeatCustomer, "sites" | "products" | "autoshipOrders" | "knownOrders" | "autoshipPct"> & {
     orderSet: Set<number>;
+    autoshipSet: Set<number>;
+    knownSet: Set<number>;
     siteSet: Set<string>;
     productSet: Set<string>;
   };
@@ -192,11 +197,15 @@ export function repeatCustomers(rows: ReturnRow[]): RepeatCustomer[] {
         state: o.state,
         zip: o.zip,
         orderSet: new Set<number>(),
+        autoshipSet: new Set<number>(),
+        knownSet: new Set<number>(),
         siteSet: new Set<string>(),
         productSet: new Set<string>(),
       };
     c.returns++;
     c.orderSet.add(o.orderNum);
+    if (o.autoship !== null) c.knownSet.add(o.orderNum);
+    if (o.autoship) c.autoshipSet.add(o.orderNum);
     c.siteSet.add(o.site);
     for (const i of r.items) c.productSet.add(i.name);
     c.cogs += r.cogs;
@@ -208,13 +217,33 @@ export function repeatCustomers(rows: ReturnRow[]): RepeatCustomer[] {
   }
   return Array.from(map.values())
     .filter((c) => c.returns > 1)
-    .map(({ orderSet, siteSet, productSet, ...c }) => ({
+    .map(({ orderSet, autoshipSet, knownSet, siteSet, productSet, ...c }) => ({
       ...c,
       orders: orderSet.size,
+      autoshipOrders: autoshipSet.size,
+      knownOrders: knownSet.size,
+      autoshipPct: knownSet.size > 0 ? (autoshipSet.size / knownSet.size) * 100 : null,
       sites: Array.from(siteSet).sort().join(", "),
       products: Array.from(productSet).join("; "),
     }))
     .sort((a, b) => b.returns - a.returns || b.cogs - a.cogs);
+}
+
+/* Autoship share of distinct orders behind a set of returns */
+export type AutoshipShare = { orders: number; known: number; autoship: number; pct: number | null };
+
+export function autoshipShare(rows: ReturnRow[]): AutoshipShare {
+  const all = new Set<number>();
+  const known = new Set<number>();
+  const auto = new Set<number>();
+  for (const r of rows) {
+    const o = r.order;
+    if (!o) continue;
+    all.add(o.orderNum);
+    if (o.autoship !== null) known.add(o.orderNum);
+    if (o.autoship) auto.add(o.orderNum);
+  }
+  return { orders: all.size, known: known.size, autoship: auto.size, pct: known.size > 0 ? (auto.size / known.size) * 100 : null };
 }
 
 /* ---------- automated insights ---------- */

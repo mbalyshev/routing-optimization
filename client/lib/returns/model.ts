@@ -22,6 +22,7 @@ export type MatchesData = {
     string | null,
     string | null,
     string | null,
+    boolean | null,
   ][];
   lines: [number, number, number, number][];
   products: { id: number; num: string; name: string; type: ItemType; cost: number | null }[];
@@ -42,6 +43,7 @@ export type OrderInfo = {
   customerName: string | null;
   vetsourceCustomerId: string | null; // vs.ecorder.ECO_ECV_ID (home delivery)
   partnerClientId: string | null; // fulfillmentdb.fulfillment.CLIENT_EXTERNAL_ID (retail eConnect)
+  autoship: boolean | null; // null = order not found in Vetsource / fulfillment systems
 };
 
 export type ReturnItem = {
@@ -114,6 +116,7 @@ export function joinReturns(archive: ArchiveRow[], data: MatchesData | undefined
       customerName: t[11],
       vetsourceCustomerId: t[12],
       partnerClientId: t[13],
+      autoship: t[14],
     };
     const list = ordersByKey.get(t[0]);
     if (list) list.push(o);
