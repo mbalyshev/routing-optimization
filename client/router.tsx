@@ -43,6 +43,14 @@ export const router = createBrowserRouter([
           }),
       },
       {
+        path: "/returns-trend",
+        lazy: () =>
+          import("./pages/ReturnsTrend/index.js").then((mod) => {
+            const Component = mod.default;
+            return { Component };
+          }),
+      },
+      {
         path: "*",
         Component: () => {
           const currentPath = window.location.pathname;

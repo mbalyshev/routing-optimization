@@ -8,6 +8,7 @@ const NAV_ITEMS: { to: string; label: string; icon: IconName }[] = [
   { to: "/renewals", label: "Autoship Renewals", icon: "repeat" },
   { to: "/nlk-shipping", label: "Shipping Analytics", icon: "truck" },
   { to: "/routing-optimization", label: "Routing Optimization", icon: "route" },
+  { to: "/returns-trend", label: "Returns Trend Analysis", icon: "package-open" },
 ];
 
 function isActivePath(pathname: string, to: string): boolean {
