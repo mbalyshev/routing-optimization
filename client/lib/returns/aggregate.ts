@@ -151,24 +151,69 @@ export function lagHistogram(rows: ReturnRow[]) {
 
 /* ---------- repeats ---------- */
 
-export type RepeatCustomer = { id: string; name: string; returns: number; orders: number; cogs: number; last: string; state: string | null };
+export type RepeatCustomer = {
+  id: string; // ePost customer (payment owner) ID
+  vetsourceId: string | null; // Vetsource customer ID (home delivery)
+  partnerClientId: string | null; // retail partner's client ID
+  name: string;
+  returns: number;
+  orders: number;
+  cogs: number;
+  first: string;
+  last: string;
+  state: string | null;
+  zip: string | null;
+  sites: string;
+  products: string;
+};
 
 export function repeatCustomers(rows: ReturnRow[]): RepeatCustomer[] {
-  const map = new Map<string, RepeatCustomer & { orderSet: Set<number> }>();
+  type Acc = Omit<RepeatCustomer, "sites" | "products"> & {
+    orderSet: Set<number>;
+    siteSet: Set<string>;
+    productSet: Set<string>;
+  };
+  const map = new Map<string, Acc>();
   for (const r of rows) {
-    if (!r.order?.customerId) continue;
-    const c =
-      map.get(r.order.customerId) ??
-      { id: r.order.customerId, name: r.order.customerName ?? "—", returns: 0, orders: 0, cogs: 0, last: r.scanDate, state: r.order.state, orderSet: new Set<number>() };
+    const o = r.order;
+    if (!o?.customerId) continue;
+    const c: Acc =
+      map.get(o.customerId) ??
+      {
+        id: o.customerId,
+        vetsourceId: null,
+        partnerClientId: null,
+        name: o.customerName ?? "—",
+        returns: 0,
+        orders: 0,
+        cogs: 0,
+        first: r.scanDate,
+        last: r.scanDate,
+        state: o.state,
+        zip: o.zip,
+        orderSet: new Set<number>(),
+        siteSet: new Set<string>(),
+        productSet: new Set<string>(),
+      };
     c.returns++;
-    c.orderSet.add(r.order.orderNum);
+    c.orderSet.add(o.orderNum);
+    c.siteSet.add(o.site);
+    for (const i of r.items) c.productSet.add(i.name);
     c.cogs += r.cogs;
+    c.vetsourceId = c.vetsourceId ?? o.vetsourceCustomerId;
+    c.partnerClientId = c.partnerClientId ?? o.partnerClientId;
+    if (r.scanDate < c.first) c.first = r.scanDate;
     if (r.scanDate > c.last) c.last = r.scanDate;
-    map.set(r.order.customerId, c);
+    map.set(o.customerId, c);
   }
   return Array.from(map.values())
     .filter((c) => c.returns > 1)
-    .map(({ orderSet, ...c }) => ({ ...c, orders: orderSet.size }))
+    .map(({ orderSet, siteSet, productSet, ...c }) => ({
+      ...c,
+      orders: orderSet.size,
+      sites: Array.from(siteSet).sort().join(", "),
+      products: Array.from(productSet).join("; "),
+    }))
     .sort((a, b) => b.returns - a.returns || b.cogs - a.cogs);
 }
 

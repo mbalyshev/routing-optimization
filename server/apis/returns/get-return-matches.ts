@@ -11,6 +11,8 @@ import { api, z, snowflake } from "@superblocksteam/sdk-api";
  *   vetsource_fivetran.epostrx_dbo.order_lines      qty + line amount per product
  *   vetsource_fivetran.epostrx_dbo.e_script_msg_attributes / products   dispensed product, RX / controlled flags
  *   vetsource_fivetran.epostrx_dbo.inventory        PROD_COST (cents) -> estimated COGS
+ *   vetsource_fivetran.replicated_cloud_vs.ecorder  numeric ePost invoice = ECO_ID -> ECO_ECV_ID (Vetsource customer ID, home delivery)
+ *   vetsource_fivetran.replicated_cloud_fulfillmentdb.fulfillment   'P'+ID invoice -> CLIENT_EXTERNAL_ID (retail partner client ID)
  *
  * Tracking numbers are always bound as one JSON parameter per chunk (never interpolated).
  */
@@ -38,6 +40,8 @@ const OrderRow = z.object({
   tot: numN,
   cid: strN,
   cn: strN,
+  vid: strN,
+  pcid: strN,
 });
 
 const LineRow = z.object({ o: num, p: num, q: num, a: numN });
@@ -89,6 +93,8 @@ select k.track                                                                  
      , oh.order_total_amount / 100                                                     as "tot"
      , b.order_payment_owner::varchar                                                  as "cid"
      , initcap(trim(coalesce(b.ord_ship_first_name, '') || ' ' || coalesce(b.ord_ship_last_name, ''))) as "cn"
+     , e.eco_ecv_id::varchar                                                          as "vid"
+     , f.client_external_id::varchar                                                   as "pcid"
 from keys k
 join vetsource_fivetran.epostrx_dbo.order_billship b
     on b.ord_ship_track_num = k.track
@@ -98,6 +104,14 @@ left join vetsource_fivetran.epostrx_dbo.city_state_zip z
     on z.csz_zip_num = b.csz_zip_num
 left join vetsource_fivetran.epostrx_dbo.states s
     on s.state_num = z.state_num
+/* Home delivery: numeric invoice is the Vetsource order ID */
+left join vetsource_fivetran.replicated_cloud_vs.ecorder e
+    on regexp_like(oh.order_invoice_number, '^[0-9]+$')
+   and e.eco_id = try_to_number(oh.order_invoice_number)
+/* Retail eConnect: 'P' + fulfillment ID */
+left join vetsource_fivetran.replicated_cloud_fulfillmentdb.fulfillment f
+    on oh.order_invoice_number like 'P%'
+   and f.id = try_to_number(substr(oh.order_invoice_number, 2))
 where b.ord_ship_date >= ?::date
   and b.ord_ship_date < dateadd(day, 2, ?::date)
   and not coalesce(b._fivetran_deleted, false)
@@ -162,7 +176,7 @@ export default api({
     maxShipDate: z.string().regex(DATE_RE),
   }),
   output: z.object({
-    /* [tracking, orderNum, invoice, orderDate, shipDate, site, carrier, state, zip5, orderTotal, customerId, customerName] */
+    /* [tracking, orderNum, invoice, orderDate, shipDate, site, carrier, state, zip5, orderTotal, customerId, customerName, vetsourceCustomerId, partnerClientId] */
     orders: z.array(
       z.tuple([
         z.string(),
@@ -175,6 +189,8 @@ export default api({
         z.string().nullable(),
         z.string().nullable(),
         z.number().nullable(),
+        z.string().nullable(),
+        z.string().nullable(),
         z.string().nullable(),
         z.string().nullable(),
       ])
@@ -236,7 +252,7 @@ export default api({
     return {
       orders: orders.map(
         (o) =>
-          [o.t, o.o, o.inv, o.od, o.sd, o.site, o.car, o.st, o.zip || null, o.tot, o.cid, o.cn || null] as [
+          [o.t, o.o, o.inv, o.od, o.sd, o.site, o.car, o.st, o.zip || null, o.tot, o.cid, o.cn || null, o.vid, o.pcid] as [
             string,
             number,
             string | null,
@@ -247,6 +263,8 @@ export default api({
             string | null,
             string | null,
             number | null,
+            string | null,
+            string | null,
             string | null,
             string | null,
           ]

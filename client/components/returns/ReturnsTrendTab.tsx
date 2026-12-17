@@ -89,7 +89,7 @@ export default function ReturnsTrendTab() {
       [
         "Scan date", "Source tab", "Tracking # (scanned)", "Tracking # (normalized)", "Match status",
         "Order #", "Invoice", "Order date", "Ship date (PT)", "Days ship to scan", "Fulfillment center",
-        "Carrier", "Customer ID", "Customer (ship-to)", "State", "ZIP", "Order total", "Item type",
+        "Carrier", "Vetsource customer ID", "Retail partner client ID", "ePost customer ID", "Customer (ship-to)", "State", "ZIP", "Order total", "Item type",
         "Products", "SKUs", "Units", "Est. COGS",
       ],
       filtered.map((r) => [
@@ -105,6 +105,8 @@ export default function ReturnsTrendTab() {
         r.lagDays ?? "",
         r.order?.site ?? "",
         r.order?.carrier ?? "",
+        r.order?.vetsourceCustomerId ?? "",
+        r.order?.partnerClientId ?? "",
         r.order?.customerId ?? "",
         r.order?.customerName ?? "",
         r.order?.state ?? "",
@@ -181,7 +183,7 @@ export default function ReturnsTrendTab() {
           <ShippingGeoCard dims={dims} baselineLoading={baseline.loading} />
           <div className="grid gap-6 xl:grid-cols-2">
             <LagHistogramCard rows={filtered} />
-            <RepeatsCard rows={filtered} products={products} onSearch={onSearch} />
+            <RepeatsCard rows={filtered} products={products} start={filters.start} end={filters.end} onSearch={onSearch} />
           </div>
           <ReturnsDetailTable rows={filtered} onSelect={setSelected} onExport={exportCsv} />
         </div>

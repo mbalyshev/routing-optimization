@@ -59,7 +59,9 @@ export default function ReturnDetailDrawer({ row, onClose }: { row: ReturnRow | 
                       <Field label="Fulfillment center" value={o.site} />
                       <Field label="Carrier" value={o.carrier} />
                       <Field label="Customer (ship-to)" value={o.customerName} />
-                      <Field label="Customer ID" value={o.customerId} mono />
+                      <Field label="Vetsource customer ID" value={o.vetsourceCustomerId} mono />
+                      <Field label="Retail partner client ID" value={o.partnerClientId} mono />
+                      <Field label="ePost customer ID" value={o.customerId} mono />
                       <Field label="Ship-to state" value={o.state} />
                       <Field label="Ship-to ZIP" value={o.zip} mono />
                     </dl>

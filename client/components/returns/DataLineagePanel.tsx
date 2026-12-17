@@ -37,6 +37,16 @@ const SOURCES: { name: string; role: string; cols: string }[] = [
     cols: "DISPENSED_PRODUCT_ID → PROD_ID, PROD_NUMBER (SKU), PROD_NAME, PROD_RX_REQUIRED (RX vs OTC), PROD_DEA > 0 (RX/CS)",
   },
   {
+    name: "vetsource_fivetran.replicated_cloud_vs.ecorder",
+    role: "Vetsource customer ID (home delivery)",
+    cols: "Numeric ORDER_INVOICE_NUMBER = ECO_ID → ECO_ECV_ID (Vetsource customer ID)",
+  },
+  {
+    name: "vetsource_fivetran.replicated_cloud_fulfillmentdb.fulfillment",
+    role: "Partner client ID (retail eConnect)",
+    cols: "ORDER_INVOICE_NUMBER 'P' + ID = fulfillment.ID → CLIENT_EXTERNAL_ID (partner's client ID; no Vetsource customer)",
+  },
+  {
     name: "vetsource_fivetran.epostrx_dbo.inventory",
     role: "Estimated COGS",
     cols: "PROD_COST (cents), median across PDX/HBG/NLK/ATL trading partners × qty",

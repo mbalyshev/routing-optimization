@@ -20,6 +20,8 @@ export type MatchesData = {
     number | null,
     string | null,
     string | null,
+    string | null,
+    string | null,
   ][];
   lines: [number, number, number, number][];
   products: { id: number; num: string; name: string; type: ItemType; cost: number | null }[];
@@ -38,6 +40,8 @@ export type OrderInfo = {
   total: number | null;
   customerId: string | null;
   customerName: string | null;
+  vetsourceCustomerId: string | null; // vs.ecorder.ECO_ECV_ID (home delivery)
+  partnerClientId: string | null; // fulfillmentdb.fulfillment.CLIENT_EXTERNAL_ID (retail eConnect)
 };
 
 export type ReturnItem = {
@@ -108,6 +112,8 @@ export function joinReturns(archive: ArchiveRow[], data: MatchesData | undefined
       total: t[9],
       customerId: t[10],
       customerName: t[11],
+      vetsourceCustomerId: t[12],
+      partnerClientId: t[13],
     };
     const list = ordersByKey.get(t[0]);
     if (list) list.push(o);
@@ -172,7 +178,7 @@ export function applyFilters(rows: ReturnRow[], f: Filters): ReturnRow[] {
     if (f.site !== ALL && r.order?.site !== f.site) return false;
     if (f.state !== ALL && r.order?.state !== f.state) return false;
     if (q) {
-      const hay = [r.key, r.rawTracking, r.order?.orderNum, r.order?.invoice, r.order?.customerName]
+      const hay = [r.key, r.rawTracking, r.order?.orderNum, r.order?.invoice, r.order?.customerName, r.order?.vetsourceCustomerId, r.order?.partnerClientId]
         .filter(Boolean)
         .join("|")
         .toUpperCase()
