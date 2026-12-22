@@ -1,4 +1,4 @@
-import writeExcelFile, { type Row, type Sheet, type FileContent } from "write-excel-file/browser";
+import writeExcelFile from "write-excel-file/browser";
 import {
   autoshipShare,
   lagHistogram,
@@ -10,7 +10,7 @@ import {
   type ProductAgg,
 } from "./aggregate";
 import { ALL, ITEM_TYPES, type Filters, type ReturnRow } from "./model";
-import { bold, date, dateOrBlank, int, num, pct, text, usd } from "./excel";
+import { bold, date, dateOrBlank, int, num, pct, sheet, text, usd, widths } from "@/lib/excel-cells";
 
 type Dims = { carrier: DimAgg[]; site: DimAgg[]; state: DimAgg[]; zip3: DimAgg[] };
 
@@ -23,14 +23,9 @@ export type FullReportInput = {
   dims: Dims;
 };
 
-const widths = (...w: number[]) => w.map((width) => ({ width }));
 const filterLabel = (v: string, all = "All") => (v === ALL || v === "" ? all : v);
 const autoshipLabel = (r: ReturnRow) =>
   r.order ? (r.order.autoship === null ? "Unknown" : r.order.autoship ? "Yes" : "No") : "";
-
-function sheet(name: string, data: unknown[][], cols: { width: number }[], sticky = true): Sheet<FileContent> {
-  return { sheet: name, data: data as Row[], columns: cols, ...(sticky ? { stickyRowsCount: 1 } : {}) };
-}
 
 function summarySheet({ rows, filters, kpis }: FullReportInput) {
   const repeatIds = new Set(repeatCustomers(rows).map((c) => c.id));

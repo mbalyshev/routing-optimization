@@ -1,19 +1,6 @@
 import writeExcelFile, { type Row } from "write-excel-file/browser";
 import type { AutoshipShare, ProductAgg, RepeatCustomer } from "./aggregate";
-import { toUtc } from "./model";
-
-/* Shared cell helpers (also used by the full-report export) */
-export const bold = (value: string) => ({ value, fontWeight: "bold" as const, backgroundColor: "#EFF7F5" });
-export const text = (value: string | null | undefined) => ({ value: value ?? "", type: String });
-export const int = (value: number) => ({ value, type: Number, format: "#,##0" });
-export const num = (value: number | null, format = "#,##0.00") =>
-  value === null || !Number.isFinite(value) ? { value: "", type: String } : { value, type: Number, format };
-export const usd = (value: number) => ({ value: Math.round(value * 100) / 100, type: Number, format: "$#,##0.00" });
-export const date = (value: string) => ({ value: new Date(toUtc(value)), type: Date, format: "yyyy-mm-dd" });
-export const dateOrBlank = (value: string | null | undefined) =>
-  value && /^\d{4}-\d{2}-\d{2}/.test(value) ? date(value) : text(value);
-export const pct = (value: number | null) =>
-  value === null || !Number.isFinite(value) ? { value: "", type: String } : { value: value / 100, type: Number, format: "0.0%" };
+import { bold, date, int, pct, text, usd } from "@/lib/excel-cells";
 
 /* IDs are written as text so Excel never turns them into numbers or scientific notation */
 export async function exportRepeatCustomersXlsx(

@@ -13,6 +13,8 @@ import RoutingCoveragePanel from "./RoutingCoveragePanel";
 import RoutingValidationCard from "./RoutingValidationCard";
 import RoutingSkeleton from "./RoutingSkeleton";
 import { PRIORITY_PAYLOAD } from "@/lib/routing-priority";
+import { exportRoutingReport } from "@/lib/routing-excel-report";
+import { toast } from "sonner";
 import { defaultRange, downloadCsv, pacificYesterday } from "@/lib/nlk-shipping-utils";
 import {
   EMPTY_FILTERS,
@@ -43,6 +45,7 @@ export default function RoutingOptimizationTab() {
   const [range, setRange] = useState(defaultRange);
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [checkDay, setCheckDay] = useState<string | null>(pacificYesterday);
+  const [exportingReport, setExportingReport] = useState(false);
 
   const { data, loading, fetching, isError, error, refetch } = useApiData(
     "GetRoutingSummary",
@@ -130,6 +133,36 @@ export default function RoutingOptimizationTab() {
     );
   }, [data, suffix]);
 
+  const exportReport = useCallback(async () => {
+    if (!data) return;
+    setExportingReport(true);
+    try {
+      /* Let the spinner paint before the workbook is built */
+      await new Promise((r) => setTimeout(r, 50));
+      await exportRoutingReport({
+        range,
+        filters,
+        rows: filtered,
+        kpis,
+        matrix,
+        months,
+        siteRows,
+        stateRows,
+        productRows,
+        productsCapped: (data.products ?? []).length >= 400,
+        unmatched: data.unmatched ?? [],
+        snapCoverage: data.snapCoverage ?? [],
+        priorityCount: data.priorityCount,
+        validation: checkDay && validation.data ? { day: checkDay, data: validation.data } : null,
+      });
+      toast.success("Full report downloaded");
+    } catch (e) {
+      toast.error(`Couldn't create the Excel file: ${e instanceof Error ? e.message : "unknown error"}`);
+    } finally {
+      setExportingReport(false);
+    }
+  }, [data, range, filters, filtered, kpis, matrix, months, siteRows, stateRows, productRows, checkDay, validation.data]);
+
   return (
     <div className="space-y-6">
       <div className="rounded-md border border-dashed bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
@@ -165,7 +198,20 @@ export default function RoutingOptimizationTab() {
         </div>
       ) : (
         <div className={`space-y-6 transition-opacity ${fetching ? "opacity-70" : ""}`}>
-          {fetching && <p className="text-xs text-muted-foreground">Updating… (about a minute)</p>}
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-xs text-muted-foreground">
+              {fetching
+                ? "Updating… (about a minute)"
+                : `${kpis.shipped.toLocaleString("en-US")} shipped orders match the current filters`}
+            </p>
+            <Button size="sm" onClick={() => void exportReport()} disabled={exportingReport || kpis.shipped === 0}>
+              <Icon
+                icon={exportingReport ? "loader-circle" : "file-spreadsheet"}
+                className={`mr-2 h-4 w-4 ${exportingReport ? "animate-spin" : ""}`}
+              />
+              {exportingReport ? "Building report…" : "Export full report (Excel)"}
+            </Button>
+          </div>
           <RoutingKPIs k={kpis} />
           <SiteMatrix rows={matrix} />
           <RoutingTrend months={months} />
