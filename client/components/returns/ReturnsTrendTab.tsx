@@ -27,6 +27,8 @@ import {
 } from "@/lib/returns/model";
 import { buildInsights, computeKpis, topProducts } from "@/lib/returns/aggregate";
 import { downloadCsv } from "@/lib/nlk-shipping-utils";
+import { exportFullReturnsReport } from "@/lib/returns/excel-full-report";
+import { toast } from "sonner";
 
 const QUERY_OPTS = { staleTime: 1_800_000, refetchOnWindowFocus: false, retry: 1 } as const;
 
@@ -53,6 +55,7 @@ function errorMessage(err: unknown): string {
 export default function ReturnsTrendTab() {
   const [filters, setFilters] = useState<Filters>(defaultFilters);
   const [selected, setSelected] = useState<ReturnRow | null>(null);
+  const [exportingReport, setExportingReport] = useState(false);
 
   const matches = useApiData("GetReturnMatches", MATCH_INPUT, QUERY_OPTS);
   const baseline = useApiData("GetShipmentBaseline", { startDate: filters.start, endDate: filters.end }, QUERY_OPTS);
@@ -122,6 +125,20 @@ export default function ReturnsTrendTab() {
     );
   }, [filtered, filters.start, filters.end]);
 
+  const exportReport = useCallback(async () => {
+    setExportingReport(true);
+    try {
+      /* Let the spinner paint before the workbook is built */
+      await new Promise((r) => setTimeout(r, 50));
+      await exportFullReturnsReport({ rows: filtered, filters, kpis, insights, products, dims });
+      toast.success("Full report downloaded");
+    } catch (e) {
+      toast.error(`Couldn't create the Excel file: ${e instanceof Error ? e.message : "unknown error"}`);
+    } finally {
+      setExportingReport(false);
+    }
+  }, [filtered, filters, kpis, insights, products, dims]);
+
   const refresh = useCallback(() => {
     void matches.refetch();
     void baseline.refetch();
@@ -173,7 +190,18 @@ export default function ReturnsTrendTab() {
         </div>
       ) : (
         <div className={fetching ? "space-y-6 opacity-70 transition-opacity" : "space-y-6"}>
-          {fetching && <p className="text-xs text-muted-foreground">Updating…</p>}
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-xs text-muted-foreground">
+              {fetching ? "Updating…" : `${filtered.length.toLocaleString("en-US")} return scans match the current filters`}
+            </p>
+            <Button size="sm" onClick={() => void exportReport()} disabled={exportingReport || filtered.length === 0}>
+              <Icon
+                icon={exportingReport ? "loader-circle" : "file-spreadsheet"}
+                className={`mr-2 h-4 w-4 ${exportingReport ? "animate-spin" : ""}`}
+              />
+              {exportingReport ? "Building report…" : "Export full report (Excel)"}
+            </Button>
+          </div>
           <ReturnsKPIs k={kpis} />
           <InsightsPanel insights={insights} />
           <VolumeTrendCard rows={filtered} start={filters.start} end={filters.end} />
