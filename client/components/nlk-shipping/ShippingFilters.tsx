@@ -40,7 +40,7 @@ function StateMultiSelect({
 }) {
   const label =
     selected.length === ALL_STATE_CODES.length
-      ? "All 11 states"
+      ? `All ${ALL_STATE_CODES.length} states`
       : selected.length === 0
         ? "No states"
         : selected.length <= 3
@@ -77,7 +77,7 @@ function StateMultiSelect({
             Clear
           </button>
         </div>
-        <div className="space-y-1">
+        <div className="max-h-80 space-y-1 overflow-y-auto pr-1">
           {STATES.map((s) => (
             <label
               key={s.code}

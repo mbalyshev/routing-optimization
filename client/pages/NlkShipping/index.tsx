@@ -102,8 +102,9 @@ export default function NlkShippingPage() {
       <div className="space-y-1">
         <h1 className="text-2xl font-bold tracking-tight">Shipping Analytics</h1>
         <p className="max-w-3xl text-sm text-muted-foreground">
-          Orders shipped from Northlake to AL, AR, IL, KY, LA, MA, MS, OK, TN, VA and WV, by ship-to
-          address. Days are Pacific time. Arkansas and Oklahoma are grouped as travel states.
+          Orders shipped from Northlake to {ALL_STATE_CODES.length} states (
+          {[...ALL_STATE_CODES].sort().join(", ")}), by ship-to address. Days are Pacific time.
+          Arkansas and Oklahoma are grouped as travel states.
         </p>
       </div>
 

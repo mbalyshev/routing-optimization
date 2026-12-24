@@ -49,7 +49,7 @@ export default function DataQualityPanel({
         </button>
         <p className="text-xs text-muted-foreground">
           Shipments with a blank, unknown, territory, military or non-US ship-to state. They're
-          included in "all NLK outbound" but can't land in any of the 11 states.
+          included in "all NLK outbound" but can't land in any of the tracked states.
         </p>
       </CardHeader>
       {open && issueCount > 0 && (

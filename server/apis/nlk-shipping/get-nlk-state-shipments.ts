@@ -10,7 +10,11 @@ const SHIPPED_ORDER_STATUSES = "6, 7, 97";
 /* Line statuses treated as shipped: 3 SHIPPED, 11 SHIPPED BY PARTNER */
 const SHIPPED_LINE_STATUSES = "3, 11";
 
-const TARGET_STATES = ["AL", "AR", "IL", "KY", "LA", "MA", "MS", "OK", "TN", "VA", "WV"];
+/* Keep in sync with STATES in client/lib/nlk-shipping-utils.ts (AR and OK are travel states) */
+const TARGET_STATES = [
+  "AL", "AK", "AR", "ID", "IL", "IA", "KS", "KY", "LA", "MD", "MA",
+  "MI", "MS", "NE", "NV", "OH", "OK", "OR", "TN", "TX", "VA", "WV",
+];
 const TARGET_STATE_SQL = TARGET_STATES.map((s) => `'${s}'`).join(", ");
 
 const DateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
@@ -112,7 +116,7 @@ export default api({
       throw new Error(`Date range is limited to ${MAX_RANGE_DAYS} days`);
     }
 
-    /* One row per Pacific ship date and state group (11 target states, everything else = OTHER) */
+    /* One row per Pacific ship date and state group (target states, everything else = OTHER) */
     const dailySql = `${BASE_CTE}
 , shipped_lines as (
     select ol.order_num                  as order_num

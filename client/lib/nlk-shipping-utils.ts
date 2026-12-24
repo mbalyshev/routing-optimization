@@ -12,17 +12,41 @@ export type DailyApiRow = {
 
 export type StateInfo = { code: string; name: string; travel: boolean; color: string };
 
-/* Non-travel states first, then the travel group (AR, OK) */
+/* Keep in sync with TARGET_STATES in server/apis/nlk-shipping/get-nlk-state-shipments.ts */
+const NON_TRAVEL: [string, string][] = [
+  ["AL", "Alabama"],
+  ["AK", "Alaska"],
+  ["ID", "Idaho"],
+  ["IL", "Illinois"],
+  ["IA", "Iowa"],
+  ["KS", "Kansas"],
+  ["KY", "Kentucky"],
+  ["LA", "Louisiana"],
+  ["MD", "Maryland"],
+  ["MA", "Massachusetts"],
+  ["MI", "Michigan"],
+  ["MS", "Mississippi"],
+  ["NE", "Nebraska"],
+  ["NV", "Nevada"],
+  ["OH", "Ohio"],
+  ["OR", "Oregon"],
+  ["TN", "Tennessee"],
+  ["TX", "Texas"],
+  ["VA", "Virginia"],
+  ["WV", "West Virginia"],
+];
+
+/* Spread non-travel hues over 40–330° (reds are reserved for the travel states) and
+   alternate lightness so neighbours in the stacked chart stay distinguishable */
+const nonTravelColor = (i: number) => {
+  const hue = Math.round(40 + ((i * 7) % NON_TRAVEL.length) * (290 / NON_TRAVEL.length));
+  const light = i % 2 === 0 ? 0.56 : 0.72;
+  return `oklch(${light} 0.14 ${hue})`;
+};
+
+/* Non-travel states first (alphabetical by name), then the travel group (AR, OK) */
 export const STATES: StateInfo[] = [
-  { code: "AL", name: "Alabama", travel: false, color: "oklch(0.55 0.15 255)" },
-  { code: "IL", name: "Illinois", travel: false, color: "oklch(0.62 0.14 200)" },
-  { code: "KY", name: "Kentucky", travel: false, color: "oklch(0.6 0.12 165)" },
-  { code: "LA", name: "Louisiana", travel: false, color: "oklch(0.63 0.15 140)" },
-  { code: "MA", name: "Massachusetts", travel: false, color: "oklch(0.72 0.13 110)" },
-  { code: "MS", name: "Mississippi", travel: false, color: "oklch(0.78 0.14 85)" },
-  { code: "TN", name: "Tennessee", travel: false, color: "oklch(0.7 0.15 55)" },
-  { code: "VA", name: "Virginia", travel: false, color: "oklch(0.6 0.16 300)" },
-  { code: "WV", name: "West Virginia", travel: false, color: "oklch(0.55 0.08 270)" },
+  ...NON_TRAVEL.map(([code, name], i) => ({ code, name, travel: false, color: nonTravelColor(i) })),
   { code: "AR", name: "Arkansas", travel: true, color: "oklch(0.58 0.2 25)" },
   { code: "OK", name: "Oklahoma", travel: true, color: "oklch(0.68 0.17 10)" },
 ];
